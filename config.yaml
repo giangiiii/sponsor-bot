@@ -47,8 +47,8 @@ campaigns:
       - click: "[role=option]:has-text('WingAI Texting Story')"
       - click: "[role=dialog] button:has-text('Track Post')"
         final: true                                       # nelle prove a vuoto si ferma qui
-      - wait_gone: "[role=dialog] >> text=Add New Post"   # la finestra si chiude = post registrato
-        timeout: 40
+      - wait_gone: "[role=dialog] >> text=Add New Post"   # la finestra si chiude (dopo ~10 s) = post registrato
+        timeout: 90
 
   # Se un giorno pubblichi per un'altra campagna, copia il blocco qui sopra
   # e cambia "name", "match" e il testo in [role=option]:has-text('...'), es.:

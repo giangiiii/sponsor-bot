@@ -371,7 +371,8 @@ def cmd_check(cfg: dict, state: dict) -> None:
 
 # --------------------------------------------------------------------------- SUBMIT (browser)
 
-def run_steps(page, steps: list, ctx: dict, dry_run: bool, timeout_ms: int, where: str) -> None:
+def run_steps(page, steps: list, ctx: dict, dry_run: bool, timeout_ms: int, where: str,
+              progress: dict | None = None) -> None:
     for n, step in enumerate(steps, 1):
         if not isinstance(step, dict):
             raise BotError(f"Passo {n} non valido: {step!r}")
@@ -386,6 +387,8 @@ def run_steps(page, steps: list, ctx: dict, dry_run: bool, timeout_ms: int, wher
             log(f"    passo {n}: {action} → mi fermo qui (prova a vuoto: non premo il pulsante finale)")
             return
         log(f"    passo {n}: {action}")
+        if opts.get("final") and progress is not None:
+            progress["final_clicked"] = True  # da qui in poi l'invio potrebbe essere già avvenuto
         try:
             _do_step(page, action, arg, ctx, t, n)
         except BotError:
@@ -555,10 +558,11 @@ def cmd_submit(cfg: dict, state: dict) -> int:
             log(f"\nInvio {label}{' [PROVA A VUOTO]' if dry else ''}")
 
             error, shot = None, None
+            progress: dict = {}
             for attempt in (1, 2):  # un secondo tentativo immediato, ripartendo da zero
                 try:
                     session.ensure_login(ctx)
-                    run_steps(session.page, camp["steps"], ctx, dry, timeout_ms, f"Campagna «{camp['name']}»")
+                    run_steps(session.page, camp["steps"], ctx, dry, timeout_ms, f"Campagna «{camp['name']}»", progress)
                     shot = session.screenshot(f"{job['id']}-ok")
                     error = None
                     break
@@ -567,6 +571,8 @@ def cmd_submit(cfg: dict, state: dict) -> int:
                     log(f"  Tentativo {attempt} fallito: {error}")
                     shot = session.screenshot(f"{job['id']}-errore")
                     session.reset()
+                    if progress.get("final_clicked"):
+                        break  # Track Post è già stato premuto: riprovare rischierebbe un doppione
 
             rec = state["videos"].setdefault(job["id"], {
                 "title": ctx["title"], "channel": ctx["channel"], "campaign": camp["name"],
@@ -580,6 +586,12 @@ def cmd_submit(cfg: dict, state: dict) -> int:
             elif error is None:
                 rec.update(status="submitted", submitted_at=utcnow().isoformat(timespec="seconds"), last_error=None)
                 notify(f"✅ Link inserito: {label}\n{ctx['video_url']}\n{age_txt}", shot)
+            elif progress.get("final_clicked"):
+                failures += 1
+                rec.update(status="check_manually", last_error=error)
+                notify(f"⚠️ Ho premuto il pulsante finale per {label}, ma non ho visto la conferma.\n"
+                       f"Controlla in ViewPulse se il post c'è. Se NON c'è, inseriscilo a mano: {ctx['video_url']}\n"
+                       f"(Non riprovo da solo per non creare doppioni.)\nErrore: {error}", shot)
             else:
                 failures += 1
                 if dry or job.get("manual"):
@@ -596,7 +608,7 @@ def cmd_submit(cfg: dict, state: dict) -> int:
                     left = 60 - minutes_since(job["published_at"]) if job.get("published_at") else None
                     warn = f"\n⏰ Mancano circa {left:.0f} min alla scadenza dell'ora." if left is not None and left < 30 else ""
                     notify(f"⚠️ Tentativo {rec['attempts']}/{max_attempts} fallito per {label}. "
-                           f"Riprovo al prossimo giro (~10 min).\nErrore: {error}{warn}", shot)
+                           f"Riprovo al prossimo controllo (entro ~15 min).\nErrore: {error}{warn}", shot)
         browser.close()
     return failures
 
