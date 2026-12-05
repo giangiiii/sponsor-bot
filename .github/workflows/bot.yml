@@ -1,0 +1,77 @@
+name: Sponsor link bot
+
+on:
+  schedule:
+    # ogni 10 minuti (a :04, :14, :24...) per evitare l'ora piena, quando GitHub è più lento
+    - cron: "4,14,24,34,44,54 * * * *"
+  workflow_dispatch:
+    inputs:
+      video_url:
+        description: "Link di un video da inserire subito (lascia vuoto per un controllo normale)"
+        required: false
+        default: ""
+      campaign:
+        description: "Nome della campagna (facoltativo)"
+        required: false
+        default: ""
+      dry_run:
+        description: "Prova a vuoto: compila tutto ma NON preme il pulsante finale"
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sponsor-bot
+  cancel-in-progress: false
+
+env:
+  DASHBOARD_URL: ${{ secrets.DASHBOARD_URL }}
+  DASHBOARD_EMAIL: ${{ secrets.DASHBOARD_EMAIL }}
+  DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+  YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
+  TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+  TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+  MANUAL_URL: ${{ inputs.video_url }}
+  MANUAL_CAMPAIGN: ${{ inputs.campaign }}
+  DRY_RUN: ${{ inputs.dry_run }}
+
+jobs:
+  bot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installa le librerie
+        run: pip install -r requirements.txt
+
+      - name: Controlla i canali
+        id: check
+        run: python bot.py check
+
+      - name: Installa il browser
+        if: steps.check.outputs.pending == 'true'
+        run: python -m playwright install --with-deps chromium
+
+      - name: Inserisci i link nella dashboard
+        if: steps.check.outputs.pending == 'true'
+        run: python bot.py submit
+
+      - name: Salva lo stato
+        if: always()
+        run: |
+          git config user.name "sponsor-bot"
+          git config user.email "sponsor-bot@users.noreply.github.com"
+          git add state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Aggiorna stato del bot"
+            git pull --rebase --quiet
+            git push --quiet
+          fi
