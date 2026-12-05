@@ -2,8 +2,10 @@ name: Sponsor link bot
 
 on:
   schedule:
+    # RISERVA: la partenza principale arriva da cron-job.org ogni 5 minuti.
+    # Questi orari di GitHub restano attivi nel caso cron-job.org non funzionasse.
     # Gli orari qui sono in UTC (ora di Londra), non in ora italiana.
-    # 1) Controllo normale ogni 15 minuti (a :07, :22, :37, :52), tutto il giorno.
+    # 1) Controllo ogni 15 minuti (a :07, :22, :37, :52), tutto il giorno.
     - cron: "7,22,37,52 * * * *"
     # 2) PRIORITÀ: alle 14:03, 14:06, 14:10, 14:14 e alle 18:03, 18:06, 18:10, 18:14 ora italiana.
     #    Ci sono sia le ore invernali (13 e 17 UTC) sia quelle estive (12 e 16 UTC),
@@ -49,6 +51,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main   # sempre l'ultima versione della memoria del bot (evita doppioni)
 
       - uses: actions/setup-python@v5
         with:
@@ -70,6 +74,10 @@ jobs:
         if: steps.check.outputs.pending == 'true'
         run: python bot.py submit
 
+      - name: Messaggio di controllo
+        if: always()
+        run: python bot.py report
+
       - name: Salva lo stato
         if: always()
         run: |
@@ -78,6 +86,9 @@ jobs:
           git add state.json
           if ! git diff --cached --quiet; then
             git commit -m "Aggiorna stato del bot"
-            git pull --rebase --quiet
-            git push --quiet
+            for i in 1 2 3 4 5; do
+              git pull --rebase --quiet && git push --quiet && exit 0
+              echo "Salvataggio non riuscito, riprovo tra 5 secondi..."; sleep 5
+            done
+            exit 1
           fi
