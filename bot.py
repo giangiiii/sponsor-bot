@@ -179,12 +179,35 @@ def save_state(state: dict) -> None:
     STATE_PATH.write_text(json.dumps(state, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-# --------------------------------------------------------------------------- notifiche Telegram
+# --------------------------------------------------------------------------- notifiche (Discord / Telegram)
 
 def notify(text: str, photo: pathlib.Path | None = None) -> None:
+    log(f"[notifica] {text}")
+    notify_discord(text, photo)
+    notify_telegram(text, photo)
+
+
+def notify_discord(text: str, photo: pathlib.Path | None = None) -> None:
+    webhook = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+    if not webhook:
+        return
+    payload = json.dumps({"content": text[:1900], "flags": 4})  # flags 4 = niente anteprime dei link
+    try:
+        if photo and photo.exists():
+            with photo.open("rb") as fh:
+                r = requests.post(webhook, data={"payload_json": payload},
+                                  files={"files[0]": (photo.name, fh, "image/png")}, timeout=30)
+        else:
+            r = requests.post(webhook, json={"content": text[:1900], "flags": 4}, timeout=20)
+        if r.status_code >= 400:
+            log(f"Notifica Discord rifiutata ({r.status_code}): {r.text[:200]}")
+    except Exception as exc:  # una notifica fallita non deve fermare il bot
+        log(f"Notifica Discord non inviata: {exc}")
+
+
+def notify_telegram(text: str, photo: pathlib.Path | None = None) -> None:
     token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
     chat = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
-    log(f"[notifica] {text}")
     if not token or not chat:
         return
     base = f"https://api.telegram.org/bot{token}"
