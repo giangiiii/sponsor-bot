@@ -1,0 +1,89 @@
+# =============================================================================
+#  CONFIGURAZIONE DEL BOT  —  modifica solo questo file
+# =============================================================================
+#  Le password NON vanno scritte qui: scrivi ${NOME_SECRET} e salva il valore
+#  vero nei "Secrets" di GitHub (vedi README, passo 4).
+#
+#  Nei campi "value" e "goto" puoi usare questi segnaposto, che il bot riempie da solo:
+#    {video_url}       link del video  (es. https://www.youtube.com/watch?v=abc123xyz00)
+#    {video_id}        solo il codice del video
+#    {title}           titolo del video
+#    {channel}         nome del canale
+#    {published_date}  data di pubblicazione  (es. 05/12/2026)
+#    {published_time}  ora di pubblicazione   (es. 14:30, ora italiana)
+#    {published_iso}   data e ora in formato 2026-12-05T14:30+01:00
+# =============================================================================
+
+# 1) I TUOI CANALI YOUTUBE
+channels:
+  - id: UCh1lbAP11NmI_kky_iC5pdA       # @Chatzyyy
+    name: "Chatzy"
+  - id: UC1g3RasvLOcEbIh7IaBvafw       # @RizzMax_1
+    name: "RizzMax"
+
+# 2) ACCESSO A VIEWPULSE (post-tracker-blond.vercel.app)
+#    Email e password stanno nei Secrets DASHBOARD_EMAIL e DASHBOARD_PASSWORD.
+dashboard:
+  login_steps:
+    - goto: "https://post-tracker-blond.vercel.app/auth/login"
+    - fill: { selector: "input[name=email]", value: "${DASHBOARD_EMAIL}" }
+    - fill: { selector: "input[name=password]", value: "${DASHBOARD_PASSWORD}" }
+    - click: "button:has-text('Sign In')"
+    - wait_for: "button:has-text('Track New Post')"     # sei dentro quando compare questo pulsante
+      timeout: 40
+
+# 3) CAMPAGNE
+#    Tutti i tuoi video WingAI hanno "@wingai" nel titolo: è così che il bot li riconosce.
+#    Video senza "@wingai" nel titolo o nella descrizione vengono ignorati.
+campaigns:
+  - name: "WingAI Texting Story"
+    match: ["@wingai"]
+    steps:
+      - goto: "https://post-tracker-blond.vercel.app/"
+      - click: "button:has-text('Track New Post')"
+      - wait_for: "[role=dialog] >> text=Add New Post"
+      - fill: { selector: "[role=dialog] input[placeholder*='https://']", value: "{video_url}" }
+      - click: "[role=dialog] [role=combobox]"           # menu "Select a campaign"
+      - click: "[role=option]:has-text('WingAI Texting Story')"
+      - click: "[role=dialog] button:has-text('Track Post')"
+        final: true                                       # nelle prove a vuoto si ferma qui
+      - wait_gone: "[role=dialog] >> text=Add New Post"   # la finestra si chiude = post registrato
+        timeout: 40
+
+  # Se un giorno pubblichi per un'altra campagna, copia il blocco qui sopra
+  # e cambia "name", "match" e il testo in [role=option]:has-text('...'), es.:
+  #   'WingAI Texting Slides'  oppure  'WingAI Shoot Your Shot'
+  # Metti le campagne più specifiche PRIMA di quella con "@wingai".
+
+# 4) IMPOSTAZIONI (puoi lasciarle così)
+settings:
+  max_age_minutes: 120          # ignora i video usciti da più di 2 ore (evita di reinviare quelli vecchi)
+  max_attempts: 4               # tentativi prima di arrendersi e avvisarti di farlo a mano
+  timezone: "Europe/Rome"
+  date_format: "%d/%m/%Y"       # come scrivere la data  (%Y-%m-%d per 2026-12-05)
+  time_format: "%H:%M"
+  video_url_format: "https://www.youtube.com/shorts/{video_id}"   # i tuoi video sono Shorts
+  dry_run: false                # true = compila tutto ma non preme mai il pulsante finale
+
+# -----------------------------------------------------------------------------
+#  AZIONI DISPONIBILI NEGLI "steps"
+#    - goto: "indirizzo"                               apre una pagina
+#    - fill: { selector: "...", value: "..." }         scrive in un campo
+#    - type: { selector: "...", value: "..." }         come fill, ma lettera per lettera
+#    - click: "selettore"                              clicca
+#    - select: { selector: "...", value: "..." }       sceglie da un menu a tendina
+#    - check: "selettore"                              spunta una casella
+#    - press: "Enter"                                  preme un tasto
+#    - wait_for: "selettore"                           aspetta che compaia un elemento
+#    - wait: 3                                         aspetta N secondi
+#    - expect_text: "testo"                            controlla che compaia un testo (conferma)
+#    - wait_url: "**/dashboard**"                      aspetta che l'indirizzo cambi
+#  Opzioni su ogni passo:  final: true   |   timeout: 40   (secondi)
+#
+#  ESEMPI DI SELETTORI
+#    "#email"                         elemento con id="email"
+#    "input[name=link]"               campo con name="link"
+#    "input[placeholder='Incolla il link']"
+#    "button:has-text('Invia')"       pulsante con scritto Invia
+#    "text=Salva"                     qualunque elemento con scritto Salva
+# -----------------------------------------------------------------------------
