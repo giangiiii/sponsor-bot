@@ -33,6 +33,7 @@ env:
   YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
   TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
   TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+  DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
   MANUAL_URL: ${{ inputs.video_url }}
   MANUAL_CAMPAIGN: ${{ inputs.campaign }}
   DRY_RUN: ${{ inputs.dry_run }}
