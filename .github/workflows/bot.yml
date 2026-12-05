@@ -2,8 +2,13 @@ name: Sponsor link bot
 
 on:
   schedule:
-    # ogni 10 minuti (a :04, :14, :24...) per evitare l'ora piena, quando GitHub è più lento
-    - cron: "4,14,24,34,44,54 * * * *"
+    # Gli orari qui sono in UTC (ora di Londra), non in ora italiana.
+    # 1) Controllo normale ogni 15 minuti (a :07, :22, :37, :52), tutto il giorno.
+    - cron: "7,22,37,52 * * * *"
+    # 2) PRIORITÀ: alle 14:03, 14:06, 14:10, 14:14 e alle 18:03, 18:06, 18:10, 18:14 ora italiana.
+    #    Ci sono sia le ore invernali (13 e 17 UTC) sia quelle estive (12 e 16 UTC),
+    #    così funziona anche dopo il cambio dell'ora senza toccare niente.
+    - cron: "3,6,10,14 12,13,16,17 * * *"
   workflow_dispatch:
     inputs:
       video_url:
