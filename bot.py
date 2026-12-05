@@ -8,7 +8,8 @@ entra nella dashboard dello sponsor e inserisce il link al posto tuo.
 Comandi:
   python bot.py check    cerca video nuovi e mette in coda quelli sponsorizzati
   python bot.py submit   inserisce nella dashboard i video in coda
-  python bot.py run      check + submit (comodo se lo provi sul tuo PC)
+  python bot.py report   manda su Discord il messaggio di controllo (es. alle 14:25 e 18:25)
+  python bot.py run      check + submit + report (comodo se lo provi sul tuo PC)
 
 Variabili per l'avvio manuale (le imposta il pulsante "Run workflow" su GitHub):
   MANUAL_URL       link di un video da inserire subito
@@ -170,6 +171,11 @@ def save_state(state: dict) -> None:
             pass
         videos[vid] = rec
     state["videos"] = dict(sorted(videos.items(), key=lambda kv: kv[1].get("published_at", ""), reverse=True))
+
+    # Tiene solo i messaggi di controllo degli ultimi 10 giorni.
+    reports = state.get("reports") or {}
+    keep = (utcnow() - dt.timedelta(days=10)).strftime("%Y-%m-%d")
+    state["reports"] = {k: v for k, v in reports.items() if k[:10] >= keep}
 
     # GitHub spegne i workflow programmati dopo 60 giorni senza attività: un "battito" ogni 3 settimane lo evita.
     beat = state.get("heartbeat")
@@ -613,11 +619,77 @@ def cmd_submit(cfg: dict, state: dict) -> int:
     return failures
 
 
+# --------------------------------------------------------------------------- REPORT (messaggio di controllo)
+
+def cmd_report(cfg: dict, state: dict) -> None:
+    """Dopo ogni orario di pubblicazione dice su Discord se è tutto inserito o se manca qualcosa."""
+    rep = cfg.get("report") or {}
+    times = rep.get("times") or []
+    after = int(rep.get("after_minutes", 25))
+    if not times:
+        return
+    tz = ZoneInfo(setting(cfg, "timezone"))
+    now_l = utcnow().astimezone(tz)
+    sent = state.setdefault("reports", {})
+
+    for t in times:
+        h, m = (int(x) for x in str(t).split(":"))
+        slot = now_l.replace(hour=h, minute=m, second=0, microsecond=0)
+        mins = (now_l - slot).total_seconds() / 60
+        key = slot.strftime("%Y-%m-%d %H:%M")
+        if not (after <= mins <= 180) or key in sent:
+            continue
+
+        ok, lines = True, []
+        for ch in cfg["channels"]:
+            name = ch.get("name") or ch["id"]
+            vids = []
+            for vid, r in state["videos"].items():
+                if r.get("channel_id") != ch["id"] or not r.get("published_at"):
+                    continue
+                delta = (parse_dt(r["published_at"]).astimezone(tz) - slot).total_seconds() / 60
+                if -30 <= delta <= mins:
+                    vids.append((vid, r))
+            if not vids:
+                ok = False
+                lines.append(f"❓ {name}: nessuno Short trovato dopo le {t}. Se l'hai pubblicato, "
+                             "controlla che il titolo contenga la parola dello sponsor e inseriscilo a mano.")
+                continue
+            for vid, r in vids:
+                url = setting(cfg, "video_url_format").replace("{video_id}", vid)
+                title = r.get("title", vid)
+                st = r.get("status")
+                if st == "submitted":
+                    when = f" alle {parse_dt(r['submitted_at']).astimezone(tz):%H:%M}" if r.get("submitted_at") else ""
+                    lines.append(f"✅ {name}: «{title}» inserito{when}")
+                elif st == "not_sponsored":
+                    ok = False
+                    lines.append(f"➖ {name}: «{title}» non ha la parola dello sponsor, l'ho ignorato. "
+                                 f"Se andava inserito, fallo a mano: {url}")
+                elif st in ("pending", "failed"):
+                    ok = False
+                    r["status"] = "handed_to_user"  # da qui ci pensi tu: il bot non riprova più (niente doppioni)
+                    lines.append(f"🚨 {name}: «{title}» NON inserito ({r.get('attempts', 0)} tentativi). "
+                                 f"INSERISCILO A MANO: {url} (io non riprovo più, così non si creano doppioni)")
+                elif st == "check_manually":
+                    ok = False
+                    lines.append(f"⚠️ {name}: «{title}» — ho premuto il pulsante ma non ho visto la conferma. "
+                                 f"Controlla in ViewPulse; se manca: {url}")
+                else:
+                    ok = False
+                    lines.append(f"🚨 {name}: «{title}» NON inserito. Inseriscilo a mano: {url}")
+
+        head = (f"✅ Controllo delle {t}: tutto inserito." if ok
+                else f"⚠️ Controllo delle {t}: SERVE LA TUA ATTENZIONE")
+        notify(head + "\n" + "\n".join(lines))
+        sent[key] = utcnow().isoformat(timespec="seconds")
+
+
 # --------------------------------------------------------------------------- main
 
 def main() -> int:
     cmd = sys.argv[1] if len(sys.argv) > 1 else "run"
-    if cmd not in ("check", "submit", "run"):
+    if cmd not in ("check", "submit", "report", "run"):
         log(__doc__)
         return 2
     try:
@@ -633,6 +705,8 @@ def main() -> int:
             cmd_check(cfg, state)
         if cmd in ("submit", "run"):
             failures = cmd_submit(cfg, state)
+        if cmd in ("report", "run"):
+            cmd_report(cfg, state)
     except BotError as exc:
         log(f"ERRORE: {exc}")
         notify(f"⚙️ {exc}")

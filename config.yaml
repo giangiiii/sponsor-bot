@@ -55,7 +55,14 @@ campaigns:
   #   'WingAI Texting Slides'  oppure  'WingAI Shoot Your Shot'
   # Metti le campagne più specifiche PRIMA di quella con "@wingai".
 
-# 4) IMPOSTAZIONI (puoi lasciarle così)
+# 4) MESSAGGIO DI CONTROLLO SU DISCORD
+#    Dopo ogni orario di pubblicazione ti dice se è tutto inserito o se manca qualcosa.
+#    Se a quell'ora (+5 minuti) il messaggio NON arriva, inserisci a mano: vuol dire che il bot non è partito.
+report:
+  times: ["14:00", "18:00"]     # i tuoi orari di pubblicazione (ora italiana)
+  after_minutes: 25             # il messaggio arriva verso le 14:25 e le 18:25
+
+# 5) IMPOSTAZIONI (puoi lasciarle così)
 settings:
   max_age_minutes: 120          # ignora i video usciti da più di 2 ore (evita di reinviare quelli vecchi)
   max_attempts: 4               # tentativi prima di arrendersi e avvisarti di farlo a mano
