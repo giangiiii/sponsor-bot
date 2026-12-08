@@ -12,6 +12,17 @@
       "submitted_at": "2026-12-08T13:01:46+00:00",
       "last_error": null
     },
+    "0P5CMtwYX1Q": {
+      "title": "@wingai CHI LE HA RUBATO IL TELEFONO? 👀😨",
+      "channel": "RizzMax",
+      "channel_id": "UC1g3RasvLOcEbIh7IaBvafw",
+      "published_at": "2026-12-08T13:00:13+00:00",
+      "seen_at": "2026-12-08T13:10:41+00:00",
+      "status": "check_manually",
+      "campaign": "WingAI Texting Story",
+      "attempts": 0,
+      "last_error": "Campagna «WingAI Texting Story», passo 8 (wait_gone «[role=dialog] >> text=Add New Post»): Locator.wait_for: Timeout 90000ms exceeded."
+    },
     "fdega0ISwEM": {
       "title": "@wingai 4 CAVALLI 😭💀",
       "channel": "Chatzy",
