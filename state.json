@@ -8,7 +8,7 @@
       "seen_at": "2026-12-21T13:05:33+00:00",
       "status": "failed",
       "campaign": "WingAI Texting Story",
-      "attempts": 1,
+      "attempts": 2,
       "last_error": "Campagna «WingAI Texting Story», passo 3 (wait_for «[role=dialog] >> text=Add New Post»): Locator.wait_for: Timeout 20000ms exceeded."
     },
     "t6CcLOZQ1Xs": {
@@ -19,7 +19,7 @@
       "seen_at": "2026-12-21T13:05:34+00:00",
       "status": "failed",
       "campaign": "WingAI Texting Story",
-      "attempts": 1,
+      "attempts": 2,
       "last_error": "Campagna «WingAI Texting Story», passo 3 (wait_for «[role=dialog] >> text=Add New Post»): Locator.wait_for: Timeout 20000ms exceeded."
     },
     "buoT8cptux4": {
