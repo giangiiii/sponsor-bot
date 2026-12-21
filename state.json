@@ -1,5 +1,27 @@
 {
   "videos": {
+    "LBbJoPDq040": {
+      "title": "@wingai IL BRO NON CI POTEVA CREDERE 👀😂",
+      "channel": "Chatzy",
+      "channel_id": "UCh1lbAP11NmI_kky_iC5pdA",
+      "published_at": "2026-12-21T13:00:18+00:00",
+      "seen_at": "2026-12-21T13:05:33+00:00",
+      "status": "failed",
+      "campaign": "WingAI Texting Story",
+      "attempts": 1,
+      "last_error": "Campagna «WingAI Texting Story», passo 3 (wait_for «[role=dialog] >> text=Add New Post»): Locator.wait_for: Timeout 20000ms exceeded."
+    },
+    "t6CcLOZQ1Xs": {
+      "title": "@wingai IL BRO È UN GENIO 👀😱",
+      "channel": "RizzMax",
+      "channel_id": "UC1g3RasvLOcEbIh7IaBvafw",
+      "published_at": "2026-12-21T13:00:03+00:00",
+      "seen_at": "2026-12-21T13:05:34+00:00",
+      "status": "failed",
+      "campaign": "WingAI Texting Story",
+      "attempts": 1,
+      "last_error": "Campagna «WingAI Texting Story», passo 3 (wait_for «[role=dialog] >> text=Add New Post»): Locator.wait_for: Timeout 20000ms exceeded."
+    },
     "buoT8cptux4": {
       "title": "@wingai IL BRO NON POTEVA PERDERE 👀😂",
       "channel": "RizzMax",
