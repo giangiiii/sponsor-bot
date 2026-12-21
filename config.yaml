@@ -41,13 +41,14 @@ campaigns:
     steps:
       - goto: "https://post-tracker-blond.vercel.app/"
       - click: "button:has-text('Track New Post')"
-      - wait_for: "[role=dialog] >> text=Add New Post"
+      - wait_for: "[role=dialog] input[placeholder*='https://']"   # la finestra è aperta quando compare il campo del link
+        timeout: 30
       - fill: { selector: "[role=dialog] input[placeholder*='https://']", value: "{video_url}" }
       - click: "[role=dialog] [role=combobox]"           # menu "Select a campaign"
       - click: "[role=option]:has-text('WingAI Texting Story')"
       - click: "[role=dialog] button:has-text('Track Post')"
         final: true                                       # nelle prove a vuoto si ferma qui
-      - wait_gone: "[role=dialog] >> text=Add New Post"   # la finestra si chiude (dopo ~10 s) = post registrato
+      - wait_gone: "[role=dialog] input[placeholder*='https://']"   # la finestra si chiude (dopo ~10 s) = post registrato
         timeout: 90
 
   # Se un giorno pubblichi per un'altra campagna, copia il blocco qui sopra
