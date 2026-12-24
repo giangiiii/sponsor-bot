@@ -1,5 +1,29 @@
 {
   "videos": {
+    "SoP-mIk_dSo": {
+      "title": "@wingai LA LETTERA DEL FUTURO 👀😱",
+      "channel": "RizzMax",
+      "channel_id": "UC1g3RasvLOcEbIh7IaBvafw",
+      "published_at": "2026-12-24T13:15:09+00:00",
+      "seen_at": "2026-12-24T13:25:59+00:00",
+      "status": "submitted",
+      "campaign": "WingAI Texting Story",
+      "attempts": 0,
+      "submitted_at": "2026-12-24T13:26:48+00:00",
+      "last_error": null
+    },
+    "mYxEnpvCEqE": {
+      "title": "@wingai LA GIACCA RUBATA 👀😱",
+      "channel": "Chatzy",
+      "channel_id": "UCh1lbAP11NmI_kky_iC5pdA",
+      "published_at": "2026-12-24T13:15:00+00:00",
+      "seen_at": "2026-12-24T13:25:58+00:00",
+      "status": "submitted",
+      "campaign": "WingAI Texting Story",
+      "attempts": 0,
+      "submitted_at": "2026-12-24T13:26:56+00:00",
+      "last_error": null
+    },
     "v2HDtldMKLk": {
       "title": "@wingai IL BRO HA VINTO TUTTO 😭💀",
       "channel": "Chatzy",
@@ -1079,6 +1103,7 @@
     "2026-12-22 14:00": "2026-12-22T13:25:48+00:00",
     "2026-12-22 18:00": "2026-12-22T17:25:39+00:00",
     "2026-12-23 14:00": "2026-12-23T13:25:48+00:00",
-    "2026-12-23 18:00": "2026-12-23T17:25:45+00:00"
+    "2026-12-23 18:00": "2026-12-23T17:25:45+00:00",
+    "2026-12-24 14:00": "2026-12-24T13:26:57+00:00"
   }
 }
