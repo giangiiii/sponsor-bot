@@ -21,6 +21,10 @@ on:
         description: "Nome della campagna (facoltativo)"
         required: false
         default: ""
+      account:
+        description: "Account ViewPulse: 1 o 2 (facoltativo, di solito lo capisce da solo)"
+        required: false
+        default: ""
       dry_run:
         description: "Prova a vuoto: compila tutto ma NON preme il pulsante finale"
         type: boolean
@@ -37,12 +41,16 @@ env:
   DASHBOARD_URL: ${{ secrets.DASHBOARD_URL }}
   DASHBOARD_EMAIL: ${{ secrets.DASHBOARD_EMAIL }}
   DASHBOARD_PASSWORD: ${{ secrets.DASHBOARD_PASSWORD }}
+  DASHBOARD_EMAIL_2: ${{ secrets.DASHBOARD_EMAIL_2 }}
+  DASHBOARD_PASSWORD_2: ${{ secrets.DASHBOARD_PASSWORD_2 }}
   YOUTUBE_API_KEY: ${{ secrets.YOUTUBE_API_KEY }}
   TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
   TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
   DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+  DISCORD_WEBHOOK_URL_2: ${{ secrets.DISCORD_WEBHOOK_URL_2 }}
   MANUAL_URL: ${{ inputs.video_url }}
   MANUAL_CAMPAIGN: ${{ inputs.campaign }}
+  MANUAL_ACCOUNT: ${{ inputs.account }}
   DRY_RUN: ${{ inputs.dry_run }}
 
 jobs:
