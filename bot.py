@@ -2,7 +2,7 @@
 """
 Sponsor Link Bot
 ================
-Controlla i tuoi canali YouTube e, quando esce un video sponsorizzato,
+Controlla i tuoi canali YouTube e TikTok e, quando esce un video sponsorizzato,
 entra nella dashboard dello sponsor e inserisce il link al posto tuo.
 
 Comandi:
@@ -14,6 +14,7 @@ Comandi:
 Variabili per l'avvio manuale (le imposta il pulsante "Run workflow" su GitHub):
   MANUAL_URL       link di un video da inserire subito
   MANUAL_CAMPAIGN  nome della campagna (facoltativo)
+  MANUAL_ACCOUNT   account ViewPulse da usare, 1 o 2 (facoltativo)
   DRY_RUN=true     prova a vuoto: compila tutto ma NON preme il pulsante finale
 """
 from __future__ import annotations
@@ -56,6 +57,8 @@ ENV_RE = re.compile(r"\$\{([A-Za-z0-9_]+)\}")
 PLACEHOLDER_RE = re.compile(
     r"\{(video_url|video_id|title|channel|published_date|published_time|published_iso)\}"
 )
+TIKTOK_URL_RE = re.compile(r"tiktok\.com/@([\w.]+)/(?:video|photo)/(\d{15,22})")
+TIKTOK_SHORT_RE = re.compile(r"https?://(?:vm|vt)\.tiktok\.com/\S+|https?://(?:www\.)?tiktok\.com/t/\S+")
 VIDEO_ID_RE = re.compile(r"(?:v=|youtu\.be/|shorts/|live/|embed/)([\w-]{11})")
 
 
@@ -103,6 +106,14 @@ def load_config() -> dict:
     channels = []
     for ch in cfg.get("channels") or []:
         ch = {"id": ch} if isinstance(ch, str) else dict(ch)
+        ch["account"] = int(ch.get("account", 1))
+        if ch.get("tiktok"):
+            user = str(ch["tiktok"]).strip().lstrip("@").lower()
+            if not re.fullmatch(r"[\w.]{2,24}", user):
+                raise BotError(f"Nome TikTok non valido: «{ch['tiktok']}». Scrivi solo il nome, senza link.")
+            ch.update(tiktok=user, id=f"tiktok:{user}", name=ch.get("name") or f"TikTok @{user}")
+            channels.append(ch)
+            continue
         cid = str(ch.get("id", "")).strip()
         if not re.fullmatch(r"UC[\w-]{22}", cid):
             raise BotError(
@@ -134,10 +145,15 @@ def setting(cfg: dict, key: str):
 def render(text, ctx: dict | None = None) -> str:
     """Sostituisce ${SEGRETO} con le variabili d'ambiente e {video_url} ecc. con i dati del video."""
 
+    account = int((ctx or {}).get("account", 1))
+
     def env_value(m: re.Match) -> str:
-        value = os.environ.get(m.group(1))
-        if value is None:
-            raise BotError(f"Manca il secret «{m.group(1)}» (usato in config.yaml).")
+        name = m.group(1)
+        if account > 1 and name in ("DASHBOARD_EMAIL", "DASHBOARD_PASSWORD"):
+            name = f"{name}_{account}"  # secondo account ViewPulse: DASHBOARD_EMAIL_2 ecc.
+        value = os.environ.get(name)
+        if not value:  # su GitHub un secret che non esiste arriva come testo vuoto
+            raise BotError(f"Manca il secret «{name}» su GitHub.")
         return value
 
     out = ENV_RE.sub(env_value, str(text))
@@ -170,7 +186,7 @@ def save_state(state: dict) -> None:
         except Exception:
             pass
         videos[vid] = rec
-    state["videos"] = dict(sorted(videos.items(), key=lambda kv: kv[1].get("published_at", ""), reverse=True))
+    state["videos"] = dict(sorted(videos.items(), key=lambda kv: kv[1].get("published_at") or kv[1].get("seen_at") or "", reverse=True))
 
     # Tiene solo i messaggi di controllo degli ultimi 10 giorni.
     reports = state.get("reports") or {}
@@ -187,14 +203,16 @@ def save_state(state: dict) -> None:
 
 # --------------------------------------------------------------------------- notifiche (Discord / Telegram)
 
-def notify(text: str, photo: pathlib.Path | None = None) -> None:
+def notify(text: str, photo: pathlib.Path | None = None, account: int = 1) -> None:
     log(f"[notifica] {text}")
-    notify_discord(text, photo)
+    notify_discord(text, photo, account)
     notify_telegram(text, photo)
 
 
-def notify_discord(text: str, photo: pathlib.Path | None = None) -> None:
+def notify_discord(text: str, photo: pathlib.Path | None = None, account: int = 1) -> None:
     webhook = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
+    if account > 1:  # canale Discord separato, se c'è; altrimenti usa quello principale
+        webhook = os.environ.get(f"DISCORD_WEBHOOK_URL_{account}", "").strip() or webhook
     if not webhook:
         return
     payload = json.dumps({"content": text[:1900], "flags": 4})  # flags 4 = niente anteprime dei link
@@ -296,6 +314,95 @@ def fetch_channel(ch: dict, api_key: str) -> list[dict]:
     return videos
 
 
+# --------------------------------------------------------------------------- TikTok
+
+def tiktok_url(user: str, vid: str) -> str:
+    return f"https://www.tiktok.com/@{user}/video/{vid}"
+
+
+def tiktok_created(vid: str) -> dt.datetime:
+    """La data di caricamento è scritta dentro il codice del video."""
+    return dt.datetime.fromtimestamp(int(vid) >> 32, dt.timezone.utc)
+
+
+def fetch_tiktok(user: str) -> list[dict]:
+    """Legge il riquadro pubblico che TikTok offre per incorporare un profilo nei siti (niente login).
+
+    Contiene solo gli ultimi video pubblici (circa 10)."""
+    r = requests.get(f"https://www.tiktok.com/embed/@{user}", headers=UA, timeout=25)
+    if r.status_code != 200:
+        raise BotError(f"TikTok ha risposto {r.status_code}")
+    m = re.search(r'<script[^>]*id="__FRONTITY_CONNECT_STATE__"[^>]*>(.*?)</script>', r.text, re.S)
+    if not m:
+        raise BotError("TikTok non ha mandato la pagina attesa")
+    data = json.loads(m.group(1)).get("source", {}).get("data", {})
+    page = next((v for k, v in data.items() if k.lower().rstrip("/") == f"/embed/@{user}"), None)
+    info = (page or {}).get("userInfo") or {}
+    if not page or page.get("isError") or info.get("code") != 200:
+        raise BotError("profilo non trovato o non disponibile")
+    if info.get("privateAccount"):
+        raise BotError("il profilo è privato")
+    if not isinstance(page.get("videoList"), list):
+        raise BotError("elenco dei video assente")
+    return [{"id": str(v["id"]), "title": " ".join((v.get("desc") or "").split())}
+            for v in page["videoList"] if str(v.get("id", "")).isdigit() and not v.get("privateItem")]
+
+
+def check_tiktok(cfg: dict, state: dict, ch: dict) -> None:
+    user, acc = ch["tiktok"], ch["account"]
+    mem = state.setdefault("tiktok", {}).setdefault(user, {})
+    now = utcnow().isoformat(timespec="seconds")
+    try:
+        videos = fetch_tiktok(user)
+    except Exception as exc:
+        log(f"  {ch['name']}: lettura non riuscita ({exc})")
+        mem.setdefault("fail_since", now)
+        # Un errore isolato è normale: avviso dopo 20 minuti di fila (subito, se non ha mai funzionato).
+        if not mem.get("alerted") and (not mem.get("since") or minutes_since(mem["fail_since"]) >= 20):
+            mem["alerted"] = True
+            notify(f"🚨 Non riesco a leggere {ch['name']} (@{user}): {exc}.\n"
+                   "Finché non ti scrivo che è tornato a posto, inserisci a mano i suoi video.", account=acc)
+        return
+    if mem.pop("alerted", None):
+        notify(f"👍 {ch['name']} (@{user}) si legge di nuovo.", account=acc)
+    mem.pop("fail_since", None)
+    log(f"  {ch['name']}: {len(videos)} video letti")
+
+    base = {"channel": ch["name"], "channel_id": ch["id"], "account": acc,
+            "platform": "tiktok", "user": user, "published_at": now, "seen_at": now}
+    if not mem.get("since"):  # primo collegamento: quello che c'è già non va toccato
+        mem["since"] = now
+        for v in videos:
+            state["videos"].setdefault(v["id"], {**base, "title": v["title"][:150], "status": "old"})
+        notify(f"🔗 {ch['name']} (@{user}) collegato. Video già presenti, che non tocco: {len(videos)}.\n"
+               "Da ora inserisco quelli nuovi.", account=acc)
+        return
+
+    for v in videos:
+        if v["id"] in state["videos"]:
+            continue
+        rec = {**base, "title": v["title"][:150]}
+        url, created = tiktok_url(user, v["id"]), tiktok_created(v["id"])
+        if created < utcnow() - dt.timedelta(days=30):
+            state["videos"][v["id"]] = {**rec, "status": "old"}
+            continue
+        if created < parse_dt(mem["since"]):
+            # Caricato prima del collegamento: potrebbe essere già stato inserito a mano.
+            state["videos"][v["id"]] = {**rec, "status": "handed_to_user"}
+            notify(f"❓ {ch['name']}: «{rec['title']}» è stato caricato prima che mi collegassi, quindi non so se "
+                   f"l'hai già inserito. Controlla in ViewPulse; se manca: {url}", account=acc)
+            continue
+        camp = match_campaign(cfg, {**rec, "title": v["title"]})
+        if not camp:
+            state["videos"][v["id"]] = {**rec, "status": "not_sponsored"}
+            notify(f"➖ {ch['name']}: nuovo video «{rec['title'] or 'senza descrizione'}» senza il nome dello sponsor, "
+                   f"quindi non lo inserisco. Se andava inserito: {url}", account=acc)
+            continue
+        state["videos"][v["id"]] = {**rec, "status": "pending", "campaign": camp["name"], "attempts": 0}
+        notify(f"🎬 Nuovo TikTok sponsorizzato: «{rec['title']}» ({ch['name']}).\n"
+               f"Lo inserisco ora nella dashboard «{camp['name']}».", account=acc)
+
+
 # --------------------------------------------------------------------------- campagne
 
 def keywords_of(camp: dict) -> list[str] | str:
@@ -309,11 +416,16 @@ def keywords_of(camp: dict) -> list[str] | str:
 
 def match_campaign(cfg: dict, video: dict) -> dict | None:
     hay = f"{video.get('title', '')}\n{video.get('description', '')}".lower()
+    tiktok = video.get("platform") == "tiktok"
+    if tiktok:  # TikTok mostra il nome visibile dei tag ("@Wing Ai"), quindi ignoro spazi, punti e simboli
+        hay = re.sub(r"[\W_]+", "", hay)
     for camp in cfg["campaigns"]:
         only = camp.get("channels")
         if only and video.get("channel_id") not in only and video.get("channel") not in only:
             continue
         kws = keywords_of(camp)
+        if tiktok and kws != "*":
+            kws = [k for k in (re.sub(r"[\W_]+", "", k) for k in kws) if k]
         if kws == "*" or any(k in hay for k in kws):
             return camp
     return None
@@ -341,6 +453,9 @@ def cmd_check(cfg: dict, state: dict) -> None:
     log(f"Controllo {len(cfg['channels'])} canali ({'API YouTube' if api_key else 'feed RSS'})...")
 
     for ch in cfg["channels"]:
+        if ch.get("tiktok"):
+            check_tiktok(cfg, state, ch)
+            continue
         try:
             videos = fetch_channel(ch, api_key)
         except Exception as exc:
@@ -354,7 +469,8 @@ def cmd_check(cfg: dict, state: dict) -> None:
             if v.get("live") == "upcoming":
                 continue  # première non ancora iniziata: lo riprendo quando è uscito
             base = {"title": v["title"], "channel": v["channel"], "channel_id": v["channel_id"],
-                    "published_at": v["published_at"], "seen_at": utcnow().isoformat(timespec="seconds")}
+                    "published_at": v["published_at"], "seen_at": utcnow().isoformat(timespec="seconds"),
+                    "account": ch["account"]}
             age = minutes_since(v["published_at"])
             if age > max_age:
                 state["videos"][v["id"]] = {**base, "status": "old"}
@@ -367,7 +483,7 @@ def cmd_check(cfg: dict, state: dict) -> None:
             state["videos"][v["id"]] = {**base, "status": "pending", "campaign": camp["name"], "attempts": 0}
             log(f"    + «{v['title']}» → campagna «{camp['name']}» (uscito {age:.0f} min fa)")
             notify(f"🎬 Nuovo video sponsorizzato: «{v['title']}» ({v['channel']}).\n"
-                   f"Uscito {age:.0f} min fa. Lo inserisco ora nella dashboard «{camp['name']}».")
+                   f"Uscito {age:.0f} min fa. Lo inserisco ora nella dashboard «{camp['name']}».", account=ch["account"])
 
     todo = eligible(cfg, state)
     manual = bool(os.environ.get("MANUAL_URL", "").strip())
@@ -481,13 +597,20 @@ class Session:
             return None
 
 
+def video_link(cfg: dict, vid: str, rec: dict) -> str:
+    if rec.get("platform") == "tiktok":
+        return tiktok_url(rec["user"], vid)
+    return setting(cfg, "video_url_format").replace("{video_id}", vid)
+
+
 def build_ctx(cfg: dict, job: dict) -> dict:
     tz = ZoneInfo(setting(cfg, "timezone"))
     pub = parse_dt(job["published_at"]) if job.get("published_at") else utcnow()
     pub = pub.astimezone(tz)
     return {
         "video_id": job["id"],
-        "video_url": setting(cfg, "video_url_format").replace("{video_id}", job["id"]),
+        "account": int(job.get("account", 1)),
+        "video_url": video_link(cfg, job["id"], job),
         "title": job.get("title", ""),
         "channel": job.get("channel", ""),
         "published_date": pub.strftime(setting(cfg, "date_format")),
@@ -497,6 +620,37 @@ def build_ctx(cfg: dict, job: dict) -> dict:
 
 
 def manual_job(cfg: dict, state: dict, url: str, campaign_name: str) -> dict:
+    job = _manual_job(cfg, state, url, campaign_name)
+    chosen = os.environ.get("MANUAL_ACCOUNT", "").strip()
+    known = next((c["account"] for c in cfg["channels"]
+                  if c["id"] == job.get("channel_id") or c.get("name") == job.get("channel")), None)
+    if chosen:
+        if not chosen.isdigit() or int(chosen) < 1:
+            raise BotError(f"Account «{chosen}» non valido: scrivi 1 oppure 2.")
+        job["account"] = int(chosen)
+    elif known:
+        job["account"] = known
+    elif len({c["account"] for c in cfg["channels"]}) > 1:
+        raise BotError("Non capisco di quale canale è questo video: scrivi 1 o 2 nel campo 'account'.")
+    else:
+        job["account"] = 1
+    return job
+
+
+def _manual_job(cfg: dict, state: dict, url: str, campaign_name: str) -> dict:
+    if TIKTOK_SHORT_RE.search(url):  # link corti dell'app: li apro per avere quello completo
+        url = requests.get(TIKTOK_SHORT_RE.search(url).group(0), headers=UA, timeout=20).url
+    tk = TIKTOK_URL_RE.search(url)
+    if tk:
+        user, vid = tk.group(1).lower(), tk.group(2)
+        old = state["videos"].get(vid, {})
+        camp = find_campaign(cfg, campaign_name) if campaign_name else cfg["campaigns"][0]
+        ch = next((c for c in cfg["channels"] if c.get("tiktok") == user), {})
+        return {"id": vid, "platform": "tiktok", "user": user, "channel_id": f"tiktok:{user}",
+                "channel": ch.get("name") or f"TikTok @{user}", "title": old.get("title") or f"TikTok di @{user}",
+                "campaign": camp["name"], "manual": True}
+    if "tiktok.com" in url:
+        raise BotError(f"Non riconosco questo link TikTok: {url}")
     m = VIDEO_ID_RE.search(url) or re.fullmatch(r"\s*([\w-]{11})\s*", url)
     if not m:
         raise BotError(f"Non riconosco questo link YouTube: {url}")
@@ -556,11 +710,13 @@ def cmd_submit(cfg: dict, state: dict) -> int:
     timeout_ms = setting(cfg, "step_timeout_seconds") * 1000
     with sync_playwright() as pw:
         browser = pw.chromium.launch(headless=setting(cfg, "headless"))
-        session = Session(browser, cfg)
+        sessions: dict[int, Session] = {}  # un accesso separato per ogni account ViewPulse
         for job in jobs:
             camp = find_campaign(cfg, job["campaign"])
             ctx = build_ctx(cfg, job)
-            label = f"«{ctx['title'] or job['id']}» → «{camp['name']}»"
+            acc = ctx["account"]
+            session = sessions.setdefault(acc, Session(browser, cfg))
+            label = f"«{ctx['title'] or job['id']}» → «{camp['name']}»" + (f" (account {acc})" if acc > 1 else "")
             log(f"\nInvio {label}{' [PROVA A VUOTO]' if dry else ''}")
 
             error, shot = None, None
@@ -580,41 +736,46 @@ def cmd_submit(cfg: dict, state: dict) -> int:
                     if progress.get("final_clicked"):
                         break  # Track Post è già stato premuto: riprovare rischierebbe un doppione
 
-            rec = state["videos"].setdefault(job["id"], {
+            # Una prova a vuoto non deve lasciare tracce, altrimenti poi il video non verrebbe inserito davvero.
+            memory = dict(state["videos"]) if dry else state["videos"]
+            rec = memory.setdefault(job["id"], {
                 "title": ctx["title"], "channel": ctx["channel"], "campaign": camp["name"],
                 "published_at": job.get("published_at"), "seen_at": utcnow().isoformat(timespec="seconds"),
-                "attempts": 0, "status": "manual"})
-            age_txt = f"{minutes_since(job['published_at']):.0f} min dopo l'uscita" if job.get("published_at") else ""
+                "channel_id": job.get("channel_id"), "attempts": 0, "status": "manual"})
+            rec["account"] = acc
+            if job.get("platform"):
+                rec.update(platform=job["platform"], user=job["user"])
+            age_txt = f"{minutes_since(job['published_at']):.0f} min dopo {'averlo visto' if job.get('platform') == 'tiktok' else 'l’uscita'}" if job.get("published_at") else ""
 
             if error is None and dry:
                 notify(f"🧪 Prova riuscita per {label}. Ho compilato tutto ma NON ho premuto il pulsante finale. "
-                       "Controlla lo screenshot.", shot)
+                       "Controlla lo screenshot.", shot, acc)
             elif error is None:
                 rec.update(status="submitted", submitted_at=utcnow().isoformat(timespec="seconds"), last_error=None)
-                notify(f"✅ Link inserito: {label}\n{ctx['video_url']}\n{age_txt}", shot)
+                notify(f"✅ Link inserito: {label}\n{ctx['video_url']}\n{age_txt}", shot, acc)
             elif progress.get("final_clicked"):
                 failures += 1
                 rec.update(status="check_manually", last_error=error)
                 notify(f"⚠️ Ho premuto il pulsante finale per {label}, ma non ho visto la conferma.\n"
                        f"Controlla in ViewPulse se il post c'è. Se NON c'è, inseriscilo a mano: {ctx['video_url']}\n"
-                       f"(Non riprovo da solo per non creare doppioni.)\nErrore: {error}", shot)
+                       f"(Non riprovo da solo per non creare doppioni.)\nErrore: {error}", shot, acc)
             else:
                 failures += 1
                 if dry or job.get("manual"):
-                    notify(f"❌ {'Prova a vuoto fallita' if dry else 'Invio manuale fallito'} per {label}.\nErrore: {error}", shot)
+                    notify(f"❌ {'Prova a vuoto fallita' if dry else 'Invio manuale fallito'} per {label}.\nErrore: {error}", shot, acc)
                     continue
                 rec["attempts"] = rec.get("attempts", 0) + 1
                 rec["last_error"] = error
                 if rec["attempts"] >= max_attempts:
                     rec["status"] = "gave_up"
                     notify(f"🚨 NON sono riuscito a inserire {label} dopo {rec['attempts']} tentativi.\n"
-                           f"INSERISCILO A MANO: {ctx['video_url']}\nErrore: {error}", shot)
+                           f"INSERISCILO A MANO: {ctx['video_url']}\nErrore: {error}", shot, acc)
                 else:
                     rec["status"] = "failed"
                     left = 60 - minutes_since(job["published_at"]) if job.get("published_at") else None
                     warn = f"\n⏰ Mancano circa {left:.0f} min alla scadenza dell'ora." if left is not None and left < 30 else ""
                     notify(f"⚠️ Tentativo {rec['attempts']}/{max_attempts} fallito per {label}. "
-                           f"Riprovo al prossimo controllo (entro ~15 min).\nErrore: {error}{warn}", shot)
+                           f"Riprovo al prossimo controllo (entro ~15 min).\nErrore: {error}{warn}", shot, acc)
         browser.close()
     return failures
 
@@ -642,6 +803,8 @@ def cmd_report(cfg: dict, state: dict) -> None:
 
         ok, lines = True, []
         for ch in cfg["channels"]:
+            if ch.get("report") is False:
+                continue  # canali senza orari fissi
             name = ch.get("name") or ch["id"]
             vids = []
             for vid, r in state["videos"].items():
@@ -656,7 +819,7 @@ def cmd_report(cfg: dict, state: dict) -> None:
                              "controlla che il titolo contenga la parola dello sponsor e inseriscilo a mano.")
                 continue
             for vid, r in vids:
-                url = setting(cfg, "video_url_format").replace("{video_id}", vid)
+                url = video_link(cfg, vid, r)
                 title = r.get("title", vid)
                 st = r.get("status")
                 if st == "submitted":

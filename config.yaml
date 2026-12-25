@@ -14,12 +14,28 @@
 #    {published_iso}   data e ora in formato 2026-12-05T14:30+01:00
 # =============================================================================
 
-# 1) I TUOI CANALI YOUTUBE
+# 1) I TUOI CANALI, YOUTUBE E TIKTOK
+#    YouTube:  id: UC...      TikTok:  tiktok: nome_senza_chiocciola
+#    account: 2    → usa il secondo account ViewPulse (secrets DASHBOARD_EMAIL_2 e DASHBOARD_PASSWORD_2)
+#                    Se non lo scrivi vale 1, cioè l'account principale.
+#    report: false → non compare nel messaggio di controllo delle 14:25 e 18:25 (canali senza orari fissi)
 channels:
   - id: UCh1lbAP11NmI_kky_iC5pdA       # @Chatzyyy
     name: "Chatzy"
   - id: UC1g3RasvLOcEbIh7IaBvafw       # @RizzMax_1
     name: "RizzMax"
+  - id: UCGuiifaxzEe3q4wDY-JeWmQ       # @TwizzyOfficiaI
+    name: "Twizzy"
+    account: 2
+    report: false
+  - tiktok: twizzy0fficial
+    name: "TikTok Twizzy"
+    account: 2
+    report: false
+  - tiktok: chatzyofficial
+    name: "TikTok Chatzy"
+    account: 2
+    report: false
 
 # 2) ACCESSO A VIEWPULSE (post-tracker-blond.vercel.app)
 #    Email e password stanno nei Secrets DASHBOARD_EMAIL e DASHBOARD_PASSWORD.
@@ -35,6 +51,7 @@ dashboard:
 # 3) CAMPAGNE
 #    Tutti i tuoi video WingAI hanno "@wingai" nel titolo: è così che il bot li riconosce.
 #    Video senza "@wingai" nel titolo o nella descrizione vengono ignorati.
+#    Su TikTok vanno bene anche "#wingai", "@wing.ai" e "Wing AI": spazi, punti e simboli non contano.
 campaigns:
   - name: "WingAI Texting Story"
     match: ["@wingai"]
