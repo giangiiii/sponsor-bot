@@ -250,7 +250,24 @@ def notify_telegram(text: str, photo: pathlib.Path | None = None) -> None:
 # --------------------------------------------------------------------------- YouTube
 
 def fetch_rss(channel_id: str) -> tuple[str, list[dict]]:
-    r = requests.get(f"https://www.youtube.com/feeds/videos.xml?channel_id={channel_id}", headers=UA, timeout=20)
+    """Unisce il feed del canale e quello dei caricamenti: sui canali nuovi il primo può restare vuoto."""
+    name, found, errors = "", {}, []
+    for query in (f"channel_id={channel_id}", f"playlist_id=UU{channel_id[2:]}"):
+        try:
+            title, videos = _read_feed(query)
+        except Exception as exc:
+            errors.append(exc)
+            continue
+        name = name or title
+        for v in videos:
+            found.setdefault(v["id"], v)
+    if len(errors) == 2:
+        raise errors[0]
+    return name, sorted(found.values(), key=lambda v: v["published_at"] or "", reverse=True)
+
+
+def _read_feed(query: str) -> tuple[str, list[dict]]:
+    r = requests.get(f"https://www.youtube.com/feeds/videos.xml?{query}", headers=UA, timeout=20)
     r.raise_for_status()
     root = ET.fromstring(r.content)
     name = root.findtext("atom:title", default="", namespaces=NS)
@@ -378,6 +395,13 @@ def check_tiktok(cfg: dict, state: dict, ch: dict) -> None:
                "Da ora inserisco quelli nuovi.", account=acc)
         return
 
+    # Video caricati prima del collegamento ma comparsi solo ora: se al collegamento il profilo era vuoto sono
+    # programmati, quindi nuovi. Se però ne spuntano più di 3 insieme, la prima lettura era sbagliata: chiedo.
+    since = parse_dt(mem["since"])
+    was_empty = not any(r.get("channel_id") == ch["id"] and r.get("status") == "old" for r in state["videos"].values())
+    early = [v for v in videos if v["id"] not in state["videos"] and tiktok_created(v["id"]) < since]
+    trust_early = was_empty and len(early) <= 3
+
     for v in videos:
         if v["id"] in state["videos"]:
             continue
@@ -386,7 +410,7 @@ def check_tiktok(cfg: dict, state: dict, ch: dict) -> None:
         if created < utcnow() - dt.timedelta(days=30):
             state["videos"][v["id"]] = {**rec, "status": "old"}
             continue
-        if created < parse_dt(mem["since"]):
+        if created < since and not trust_early:
             # Caricato prima del collegamento: potrebbe essere già stato inserito a mano.
             state["videos"][v["id"]] = {**rec, "status": "handed_to_user"}
             notify(f"❓ {ch['name']}: «{rec['title']}» è stato caricato prima che mi collegassi, quindi non so se "
