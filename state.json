@@ -1,5 +1,18 @@
 {
   "videos": {
+    "9IaVd_U0klI": {
+      "title": "@wingai SI È RISTRETTO TUTTO 💀😂",
+      "channel": "Chatzy",
+      "channel_id": "UCh1lbAP11NmI_kky_iC5pdA",
+      "published_at": "2026-12-30T17:00:14+00:00",
+      "seen_at": "2026-12-30T17:01:16+00:00",
+      "account": 1,
+      "status": "submitted",
+      "campaign": "WingAI Texting Story",
+      "attempts": 0,
+      "submitted_at": "2026-12-30T17:01:51+00:00",
+      "last_error": null
+    },
     "JL83m6IWh1s": {
       "title": "@wingai IL BRO HA RISPOSTO TROPPO BENE 😂💀",
       "channel": "Chatzy",
@@ -1476,8 +1489,7 @@
       "since": "2026-12-25T22:35:47+00:00"
     },
     "chatzyofficial": {
-      "since": "2026-12-25T22:35:48+00:00",
-      "fail_since": "2026-12-30T16:55:36+00:00"
+      "since": "2026-12-25T22:35:48+00:00"
     }
   }
 }
