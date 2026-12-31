@@ -1,5 +1,18 @@
 {
   "videos": {
+    "qxxsapYMl_M": {
+      "title": "@wingai COMPLIMENTI SONO 43 💀😱",
+      "channel": "Chatzy",
+      "channel_id": "UCh1lbAP11NmI_kky_iC5pdA",
+      "published_at": "2026-12-31T13:00:07+00:00",
+      "seen_at": "2026-12-31T13:01:05+00:00",
+      "account": 1,
+      "status": "submitted",
+      "campaign": "WingAI Texting Story",
+      "attempts": 0,
+      "submitted_at": "2026-12-31T13:01:37+00:00",
+      "last_error": null
+    },
     "ytdRNSulXdk": {
       "title": "@wingai LEI GLI HA SERVITO L'ASSIST 😭😂",
       "channel": "Chatzy",
@@ -1498,12 +1511,10 @@
   },
   "tiktok": {
     "twizzy0fficial": {
-      "since": "2026-12-25T22:35:47+00:00",
-      "fail_since": "2026-12-31T12:55:35+00:00"
+      "since": "2026-12-25T22:35:47+00:00"
     },
     "chatzyofficial": {
-      "since": "2026-12-25T22:35:48+00:00",
-      "fail_since": "2026-12-31T12:40:38+00:00"
+      "since": "2026-12-25T22:35:48+00:00"
     }
   }
 }
