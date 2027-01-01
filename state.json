@@ -1,5 +1,18 @@
 {
   "videos": {
+    "VcCgCXT2vCQ": {
+      "title": "@wingai IL RAPINATORE TI CONOSCE 💀😱",
+      "channel": "Chatzy",
+      "channel_id": "UCh1lbAP11NmI_kky_iC5pdA",
+      "published_at": "2027-01-01T17:00:01+00:00",
+      "seen_at": "2027-01-01T17:01:06+00:00",
+      "account": 1,
+      "status": "submitted",
+      "campaign": "WingAI Texting Story",
+      "attempts": 0,
+      "submitted_at": "2027-01-01T17:01:35+00:00",
+      "last_error": null
+    },
     "DHbiQZhc5eA": {
       "title": "@wingai IL BRO NON SI REGOLA 😂💀",
       "channel": "Chatzy",
@@ -1577,10 +1590,12 @@
   },
   "tiktok": {
     "twizzy0fficial": {
-      "since": "2026-12-25T22:35:47+00:00"
+      "since": "2026-12-25T22:35:47+00:00",
+      "fail_since": "2027-01-01T17:01:09+00:00"
     },
     "chatzyofficial": {
-      "since": "2026-12-25T22:35:48+00:00"
+      "since": "2026-12-25T22:35:48+00:00",
+      "fail_since": "2027-01-01T17:01:09+00:00"
     }
   }
 }
