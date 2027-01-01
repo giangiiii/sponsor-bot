@@ -22,20 +22,24 @@
 channels:
   - id: UCh1lbAP11NmI_kky_iC5pdA       # @Chatzyyy
     name: "Chatzy"
-  - id: UC1g3RasvLOcEbIh7IaBvafw       # @RizzMax_1
-    name: "RizzMax"
-  - id: UCGuiifaxzEe3q4wDY-JeWmQ       # @TwizzyOfficiaI
-    name: "Twizzy"
-    account: 2
+  - id: UC8_jMzUc1sKyj74sAnkVY6A       # @TypixOfficiaI
+    name: "Typix"
     report: false
-  - tiktok: twizzy0fficial
-    name: "TikTok Twizzy"
-    account: 2
-    report: false
-  - tiktok: chatzyofficial
-    name: "TikTok Chatzy"
-    account: 2
-    report: false
+
+  # SECONDO BOT (account 2) IN PAUSA. Non togliere i # e basta: il bot inserirebbe anche i TikTok
+  # usciti durante la pausa. Chiedi prima a Claude di prepararti la riattivazione.
+  # - id: UCGuiifaxzEe3q4wDY-JeWmQ       # @TwizzyOfficiaI
+  #   name: "Twizzy"
+  #   account: 2
+  #   report: false
+  # - tiktok: twizzy0fficial
+  #   name: "TikTok Twizzy"
+  #   account: 2
+  #   report: false
+  # - tiktok: chatzyofficial
+  #   name: "TikTok Chatzy"
+  #   account: 2
+  #   report: false
 
 # 2) ACCESSO A VIEWPULSE (post-tracker-blond.vercel.app)
 #    Email e password stanno nei Secrets DASHBOARD_EMAIL e DASHBOARD_PASSWORD.
@@ -55,7 +59,7 @@ dashboard:
 campaigns:
   - name: "WingAI Texting Story"
     match: ["@wingai"]
-    steps:
+    steps: &passi_wingai
       - goto: "https://post-tracker-blond.vercel.app/"
       - click: "button:has-text('Track New Post')"
       - wait_for: "[role=dialog] input[placeholder*='https://']"   # la finestra è aperta quando compare il campo del link
@@ -67,6 +71,12 @@ campaigns:
         final: true                                       # nelle prove a vuoto si ferma qui
       - wait_gone: "[role=dialog] input[placeholder*='https://']"   # la finestra si chiude (dopo ~10 s) = post registrato
         timeout: 90
+
+  # Typix non scrive "@wingai" nei titoli: qui il bot inserisce TUTTI i video del canale.
+  - name: "WingAI Texting Story"
+    channels: ["Typix"]
+    match: "*"
+    steps: *passi_wingai
 
   # Se un giorno pubblichi per un'altra campagna, copia il blocco qui sopra
   # e cambia "name", "match" e il testo in [role=option]:has-text('...'), es.:
