@@ -24,9 +24,10 @@ channels:
     name: "Chatzy"
   - id: UC8_jMzUc1sKyj74sAnkVY6A       # @TypixOfficiaI
     name: "Typix"
+    account: 2                         # secondo account ViewPulse
     report: false
 
-  # SECONDO BOT (account 2) IN PAUSA. Non togliere i # e basta: il bot inserirebbe anche i TikTok
+  # GLI ALTRI CANALI DEL SECONDO ACCOUNT SONO IN PAUSA. Non togliere i # e basta: il bot inserirebbe anche i TikTok
   # usciti durante la pausa. Chiedi prima a Claude di prepararti la riattivazione.
   # - id: UCGuiifaxzEe3q4wDY-JeWmQ       # @TwizzyOfficiaI
   #   name: "Twizzy"
